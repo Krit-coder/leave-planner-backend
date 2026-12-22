@@ -74,7 +74,6 @@ Run with `SPRING_PROFILES_ACTIVE=prod` and set `MYSQLHOST`, `MYSQLPORT`, `MYSQLD
 
 - CI/CD using GitHub Actions
 
-- Leave approval flow
 
 - API documentation using Swagger/OpenAPI
 
