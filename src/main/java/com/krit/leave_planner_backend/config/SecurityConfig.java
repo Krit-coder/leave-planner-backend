@@ -12,11 +12,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import java.util.List;
-
 
 @Configuration
 public class SecurityConfig {
@@ -33,7 +29,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
         http
-                .cors(cors -> cors.configurationSource(corsConfigurationSource)) // ✅ VERY IMPORTANT
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 // Disable CSRF (JWT is stateless)
                 .csrf(csrf -> csrf.disable())
 
@@ -44,19 +40,13 @@ public class SecurityConfig {
 
                 // Authorization rules
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        // Login API should be public
-                        .requestMatchers("/api/auth/**").permitAll()
-                        // ✅ READ-ONLY APIs (Guest allowed)
-                        .requestMatchers(HttpMethod.GET, "/api/users").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/leaves").permitAll()
-                        // 🔒 WRITE APIs (Login required)
-                        .requestMatchers(HttpMethod.POST, "/api/leaves").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/api/**").authenticated()
-                        .requestMatchers(HttpMethod.DELETE, "/api/**").authenticated()
-
-                        // Allow other resources if needed
-                        .anyRequest().permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        // Read-only APIs: guests can look, not edit
+                        .requestMatchers(HttpMethod.GET, "/api/users", "/api/leaves", "/api/holidays").permitAll()
+                        // Spring forwards errors here; without this, a 404 would turn into a 401
+                        .requestMatchers("/error").permitAll()
+                        // Everything else needs a login, including endpoints added later
+                        .anyRequest().authenticated()
                 )
 
                 // Add JWT filter

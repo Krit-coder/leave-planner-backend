@@ -6,123 +6,65 @@ Backend service for the Leave Planner application built using **Spring Boot**, r
 
 ## 🚀 Features
 
-- JWT-based authentication and authorization
-- Role-based access control (Admin / User)
-- Leave management (apply, view, approve/reject)
-- User management APIs
-- Centralized exception handling
-- Secure REST endpoints
+- JWT login; passwords stored as BCrypt hashes
+- Managers can edit every calendar, users only their own, and guests can only view
+- Leave types: planned, unplanned, first half, second half
+- Weekends and holidays are blocked on the server too
+- One leave per person per day, enforced by a database constraint
+- Clear errors (400, 401, 403, 404, 409) in the standard problem-detail format
 
 ---
 
 ## 🛠️ Tech Stack
 
-- Java 17
-- Spring Boot
-- Spring Security (JWT)
-- JPA / Hibernate
-- MySQL
-- Maven
+- Java 21, Spring Boot 4.1 (Web MVC, Data JPA, Security, Validation)
+- MySQL 8.4 with Flyway migrations
+- JUnit 5, Mockito, Testcontainers
+- Docker Compose for the local database
 
 ---
 
 ## 📦 Local Setup
 
-### Prerequisites
-- Java 17
-- Maven
-- MySQL
-
-### Steps
+**Requirements:** Java 21 and Docker Desktop.
 
 ```bash
-git clone https://github.com/<your-username>/leave-planner-backend.git
+git clone https://github.com/Krit-coder/leave-planner-backend.git
 cd leave-planner-backend
-mvn clean install
-mvn spring-boot:run
+cp .env.example .env          # then set your own passwords and JWT_SECRET
+docker compose up -d          # MySQL on port 3309
+./mvnw spring-boot:run        # http://localhost:8080
 ```
 
-Backend will run at: `http://localhost:8080`
+Flyway creates the tables and adds demo data on the first start.
 
----
-## 🗄️ Database Schema (MySQL)
-```
-CREATE DATABASE leaveplanner;
-USE leaveplanner;
-```
-### 👤 Users Table
-```
-CREATE TABLE `users` (
-`id` int NOT NULL AUTO_INCREMENT,
-`name` varchar(255) DEFAULT NULL,
-`empid` varchar(255) DEFAULT NULL,
-`role` varchar(255) DEFAULT NULL,
-`manager_access` int DEFAULT NULL,
-`location` varchar(255) DEFAULT NULL,
-`module` varchar(255) DEFAULT NULL,
-`email` varchar(255) DEFAULT NULL,
-`created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-`password` varchar(255) DEFAULT NULL,
-PRIMARY KEY (`id`),
-UNIQUE KEY `empid` (`empid`),
-UNIQUE KEY `email` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-```
-### 📅 Leaves Table
-```
-CREATE TABLE `leaves` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `user_id` int NOT NULL,
-  `leave_date` date NOT NULL,
-  `type` varchar(255) NOT NULL,
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_user_date` (`user_id`,`leave_date`),
-  CONSTRAINT `leaves_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=50 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-```
+| Demo login | Password | Can edit |
+|---|---|---|
+| manager@demo.com | Demo@123 | Everyone |
+| user@demo.com | Demo@123 | Only themselves |
 
----
-## ⚙️ Application Configuration
-Update `application.properties`:
-
-```
-spring.datasource.url=jdbc:mysql://localhost:3306/leaveplanner
-spring.datasource.username=root
-spring.datasource.password=your_password
-
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
-
-server.port=8080
-```
-
----
-## 🔐 Security
-- Stateless authentication using JWT
-- Spring Security filter chain for request validation
-- Role-based authorization on REST endpoints
+Run the tests with `./mvnw test` (Docker must be running).
 
 ---
 
-## 📡 API Overview
+## 📡 API
 
-| Method | Endpoint       | Description                  |
-| ------ | -------------- | ---------------------------- |
-| POST   | /auth/login    | User login                   |
-| POST   | /auth/register | Register new user            |
-| GET    | /leaves        | Fetch leaves                 |
-| POST   | /leaves        | Apply for leave              |
-| PUT    | /leaves/{id}   | Approve / Reject leave       |
-| GET    | /users         | Fetch all users (Admin only) |
+| Method | Path | Access |
+|---|---|---|
+| POST | `/api/auth/login` | Public |
+| GET | `/api/users` | Public (name, role, location and module only) |
+| GET | `/api/leaves?startDate=&endDate=` | Public |
+| GET | `/api/holidays?startDate=&endDate=` | Public |
+| PUT | `/api/leaves` | Login: create or change a leave |
+| DELETE | `/api/leaves?userId=&date=` | Login: remove a leave |
+
+---
+## ⚙️ Production
+
+Run with `SPRING_PROFILES_ACTIVE=prod` and set `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD`, `JWT_SECRET` and `CORS_ALLOWED_ORIGINS`. Demo users are not added in this profile.
 
 ---
 ## 🚀 Deployment
-
-- Can be deployed on any Java-supported platform
-
-- Environment variables used for production configuration
 
 - No CI/CD configured yet (manual deployment)
 
@@ -132,7 +74,7 @@ server.port=8080
 
 - CI/CD using GitHub Actions
 
-- Dockerization
+- Leave approval flow
 
 - API documentation using Swagger/OpenAPI
 

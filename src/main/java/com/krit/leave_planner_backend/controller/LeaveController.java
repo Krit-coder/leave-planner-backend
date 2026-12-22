@@ -1,15 +1,26 @@
 package com.krit.leave_planner_backend.controller;
 
 import com.krit.leave_planner_backend.dto.LeaveRequest;
-import com.krit.leave_planner_backend.entity.Leave;
+import com.krit.leave_planner_backend.dto.LeaveResponse;
 import com.krit.leave_planner_backend.service.LeaveService;
-import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/leaves")
-@CrossOrigin(origins = "http://localhost:4200")
 public class LeaveController {
 
     private final LeaveService leaveService;
@@ -18,21 +29,26 @@ public class LeaveController {
         this.leaveService = leaveService;
     }
 
-    // ✅ TOGGLE LEAVE
-    @PostMapping
-    public void toggleLeave(@RequestBody LeaveRequest request) {
-        leaveService.toggleLeave(
-                request.getUserId(),
-                request.getDate()
-        );
-    }
-
-    // ✅ LOAD LEAVES FOR CALENDAR (MONTH VIEW)
     @GetMapping
-    public List<Leave> getLeaves(
-            @RequestParam String startDate,
-            @RequestParam String endDate) {
+    public List<LeaveResponse> getLeaves(
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate endDate) {
 
         return leaveService.getLeaves(startDate, endDate);
+    }
+
+    /** Creates or replaces the leave for one person on one day. Safe to retry. */
+    @PutMapping
+    public LeaveResponse setLeave(@Valid @RequestBody LeaveRequest request) {
+        return leaveService.setLeave(request.userId(), request.date(), request.type());
+    }
+
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeLeave(
+            @RequestParam Integer userId,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate date) {
+
+        leaveService.removeLeave(userId, date);
     }
 }

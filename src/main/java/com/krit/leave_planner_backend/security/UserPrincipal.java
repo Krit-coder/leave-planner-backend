@@ -9,17 +9,17 @@ import java.util.List;
 
 public class UserPrincipal implements UserDetails {
 
-    private final Long userId;
+    private final Integer userId;
     private final String email;
     private final boolean manager;
 
-    public UserPrincipal(Long userId, String email, boolean manager) {
+    public UserPrincipal(Integer userId, String email, boolean manager) {
         this.userId = userId;
         this.email = email;
         this.manager = manager;
     }
 
-    public Long getUserId() {
+    public Integer getUserId() {
         return userId;
     }
 

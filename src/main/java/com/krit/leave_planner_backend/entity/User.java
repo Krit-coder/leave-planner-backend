@@ -69,7 +69,7 @@ public class User {
         return managerAccess;
     }
     public boolean isManager() {
-        return managerAccess == 1;
+        return managerAccess != null && managerAccess == 1;
     }
 
     public void setManagerAccess(Integer managerAccess) {

@@ -18,7 +18,7 @@ public class Leave {
     private LocalDate leaveDate;
 
     @Column(nullable = false)
-    private String type;
+    private LeaveType type;
 
     public Long getId() {
         return id;
@@ -40,11 +40,11 @@ public class Leave {
         this.leaveDate = leaveDate;
     }
 
-    public String getType() {
+    public LeaveType getType() {
         return type;
     }
 
-    public void setType(String type) {
+    public void setType(LeaveType type) {
         this.type = type;
     }
 }

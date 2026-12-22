@@ -2,11 +2,12 @@ package com.krit.leave_planner_backend.security;
 
 import com.krit.leave_planner_backend.service.JwtService;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -15,8 +16,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/**
+ * Reads the Bearer token and, if it is valid, marks the request as logged in.
+ * A bad or expired token leaves the request anonymous: public pages still work
+ * and SecurityConfig answers 401 for the rest.
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final String BEARER = "Bearer ";
 
     private final JwtService jwtService;
 
@@ -25,59 +33,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain
-    ) throws ServletException, IOException {
-//        System.out.println("JWT FILTER HIT: " + request.getRequestURI());
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
 
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 
-        String authHeader = request.getHeader("Authorization");
-
-        // No token → continue
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        String token = authHeader.substring(7);
-
-        try {
-            Claims claims = jwtService.extractClaims(token);
-
-            Integer userIdNumber = claims.get("userId", Integer.class);
-            Long userId = userIdNumber.longValue();
-            String email = claims.getSubject();
-            Boolean manager = claims.get("manager", Boolean.class);
-
-            UserPrincipal principal =
-                    new UserPrincipal(userId, email, manager);
-
-            UsernamePasswordAuthenticationToken auth =
-                    new UsernamePasswordAuthenticationToken(
-                            principal,
-                            null,
-                            principal.getAuthorities()
-                    );
-
-            auth.setDetails(
-                    new WebAuthenticationDetailsSource()
-                            .buildDetails(request)
-            );
-//            System.out.println("AUTH SET FOR: " + email);
-//            System.out.println("AUTHORITIES: " + principal.getAuthorities());
-            SecurityContextHolder
-                    .getContext()
-                    .setAuthentication(auth);
-
-        } catch (ExpiredJwtException e) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
-        } catch (Exception e) {
-            SecurityContextHolder.clearContext();
+        if (header != null && header.startsWith(BEARER)) {
+            try {
+                authenticate(request, jwtService.extractClaims(header.substring(BEARER.length())));
+            } catch (JwtException | IllegalArgumentException e) {
+                SecurityContextHolder.clearContext();
+            }
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void authenticate(HttpServletRequest request, Claims claims) {
+        UserPrincipal principal = new UserPrincipal(
+                claims.get("userId", Integer.class),
+                claims.getSubject(),
+                Boolean.TRUE.equals(claims.get("manager", Boolean.class)));
+
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+        SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 }
