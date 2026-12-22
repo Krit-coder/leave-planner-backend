@@ -4,6 +4,10 @@ Backend service for the Leave Planner application built using **Spring Boot**, r
 
 ---
 
+The screens are in the [Angular frontend](https://github.com/Krit-coder/leave-planner).
+
+---
+
 ## 🚀 Features
 
 - JWT login; passwords stored as BCrypt hashes
