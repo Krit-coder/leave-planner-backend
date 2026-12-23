@@ -1,5 +1,7 @@
 # Leave Planner – Backend (Spring Boot)
 
+[![CI](https://github.com/Krit-coder/leave-planner-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/Krit-coder/leave-planner-backend/actions/workflows/ci.yml)
+
 Backend service for the Leave Planner application built using **Spring Boot**, responsible for authentication, leave management, and role-based access control.
 
 ---
@@ -70,14 +72,12 @@ Run with `SPRING_PROFILES_ACTIVE=prod` and set `MYSQLHOST`, `MYSQLPORT`, `MYSQLD
 ---
 ## 🚀 Deployment
 
-- No CI/CD configured yet (manual deployment)
+- GitHub Actions builds the app and runs all tests on every push
+- Deployment is manual for now
 
 ---
 
 ## 🔮 Future Enhancements
-
-- CI/CD using GitHub Actions
-
 
 - API documentation using Swagger/OpenAPI
 

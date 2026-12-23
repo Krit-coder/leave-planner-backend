@@ -4,6 +4,7 @@ services:
   mysql:
     image: mysql:8.4
     container_name: leaveplanner-mysql
+    restart: unless-stopped  # starts again together with Docker Desktop
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: leaveplanner
