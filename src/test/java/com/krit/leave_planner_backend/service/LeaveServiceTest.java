@@ -1,5 +1,7 @@
 package com.krit.leave_planner_backend.service;
 
+import com.krit.leave_planner_backend.dto.LeaveResponse;
+import com.krit.leave_planner_backend.entity.Holiday;
 import com.krit.leave_planner_backend.entity.Leave;
 import com.krit.leave_planner_backend.entity.LeaveType;
 import com.krit.leave_planner_backend.exception.InvalidLeaveException;
@@ -19,11 +21,13 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDate;
-import java.util.Optional;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -32,8 +36,10 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class LeaveServiceTest {
 
-    private static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
-    private static final LocalDate SATURDAY = LocalDate.of(2027, 1, 9);
+    private static final LocalDate THURSDAY = LocalDate.of(2027, 1, 7);
+    private static final LocalDate FRIDAY = THURSDAY.plusDays(1);
+    private static final LocalDate NEXT_MONDAY = THURSDAY.plusDays(4);
+    private static final LocalDate NEXT_TUESDAY = THURSDAY.plusDays(5);
 
     @Mock LeaveRepository leaveRepository;
     @Mock UserRepository userRepository;
@@ -46,43 +52,42 @@ class LeaveServiceTest {
     }
 
     @Test
-    void userCanAddLeaveToOwnCalendar() {
+    void rangeSkipsWeekendsAndHolidays() {
         logInAs(2, false);
         when(userRepository.existsById(2)).thenReturn(true);
-        when(leaveRepository.findByUserIdAndLeaveDate(2, MONDAY)).thenReturn(Optional.empty());
-        when(leaveRepository.save(any(Leave.class))).thenAnswer(call -> call.getArgument(0));
+        List<Holiday> holidays = List.of(holiday(FRIDAY));
+        when(holidayRepository.findByDateBetweenOrderByDate(THURSDAY, NEXT_TUESDAY)).thenReturn(holidays);
+        when(leaveRepository.findByUserIdAndLeaveDateBetween(2, THURSDAY, NEXT_TUESDAY)).thenReturn(List.of());
+        when(leaveRepository.saveAll(anyList())).thenAnswer(call -> call.getArgument(0));
 
-        var saved = leaveService.setLeave(2, MONDAY, LeaveType.PLANNED);
+        var saved = leaveService.setLeave(2, THURSDAY, NEXT_TUESDAY, LeaveType.PLANNED);
 
-        assertThat(saved.userId()).isEqualTo(2);
-        assertThat(saved.leaveDate()).isEqualTo(MONDAY);
-        assertThat(saved.type()).isEqualTo(LeaveType.PLANNED);
+        assertThat(saved).extracting(LeaveResponse::leaveDate)
+                .containsExactly(THURSDAY, NEXT_MONDAY, NEXT_TUESDAY);
+        assertThat(saved).allMatch(leave -> leave.type() == LeaveType.PLANNED && leave.userId() == 2);
     }
 
     @Test
     void settingLeaveAgainChangesTheSameRow() {
         logInAs(2, false);
-        Leave existing = new Leave();
-        existing.setUserId(2);
-        existing.setLeaveDate(MONDAY);
-        existing.setType(LeaveType.PLANNED);
+        Leave existing = leave(2, NEXT_MONDAY, LeaveType.PLANNED);
         when(userRepository.existsById(2)).thenReturn(true);
-        when(leaveRepository.findByUserIdAndLeaveDate(2, MONDAY)).thenReturn(Optional.of(existing));
-        when(leaveRepository.save(existing)).thenReturn(existing);
+        when(leaveRepository.findByUserIdAndLeaveDateBetween(2, NEXT_MONDAY, NEXT_MONDAY)).thenReturn(List.of(existing));
+        when(leaveRepository.saveAll(anyList())).thenAnswer(call -> call.getArgument(0));
 
-        leaveService.setLeave(2, MONDAY, LeaveType.FIRST_HALF);
+        leaveService.setLeave(2, NEXT_MONDAY, NEXT_MONDAY, LeaveType.FIRST_HALF);
 
         assertThat(existing.getType()).isEqualTo(LeaveType.FIRST_HALF);
-        verify(leaveRepository).save(existing);
+        verify(leaveRepository).saveAll(List.of(existing));
     }
 
     @Test
     void userCannotEditSomeoneElse() {
         logInAs(2, false);
 
-        assertThatThrownBy(() -> leaveService.setLeave(3, MONDAY, LeaveType.PLANNED))
+        assertThatThrownBy(() -> leaveService.setLeave(3, THURSDAY, FRIDAY, LeaveType.PLANNED))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> leaveService.removeLeave(3, MONDAY))
+        assertThatThrownBy(() -> leaveService.removeLeave(3, THURSDAY, FRIDAY))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(leaveRepository);
     }
@@ -90,25 +95,26 @@ class LeaveServiceTest {
     @Test
     void managerCanEditSomeoneElse() {
         logInAs(1, true);
-        Leave existing = new Leave();
-        when(leaveRepository.findByUserIdAndLeaveDate(3, MONDAY)).thenReturn(Optional.of(existing));
+        List<Leave> existing = List.of(leave(3, THURSDAY, LeaveType.PLANNED));
+        when(leaveRepository.findByUserIdAndLeaveDateBetween(3, THURSDAY, FRIDAY)).thenReturn(existing);
 
-        leaveService.removeLeave(3, MONDAY);
+        leaveService.removeLeave(3, THURSDAY, FRIDAY);
 
-        verify(leaveRepository).delete(existing);
+        verify(leaveRepository).deleteAll(existing);
     }
 
     @Test
-    void weekendsAndHolidaysAreRejected() {
+    void badRangesAreRejected() {
         logInAs(2, false);
         when(userRepository.existsById(2)).thenReturn(true);
-        when(holidayRepository.existsById(MONDAY)).thenReturn(true);
 
-        assertThatThrownBy(() -> leaveService.setLeave(2, SATURDAY, LeaveType.PLANNED))
-                .isInstanceOf(InvalidLeaveException.class).hasMessageContaining("weekend");
-        assertThatThrownBy(() -> leaveService.setLeave(2, MONDAY, LeaveType.PLANNED))
-                .isInstanceOf(InvalidLeaveException.class).hasMessageContaining("holiday");
-        verify(leaveRepository, never()).save(any());
+        assertThatThrownBy(() -> leaveService.setLeave(2, FRIDAY, THURSDAY, LeaveType.PLANNED))
+                .isInstanceOf(InvalidLeaveException.class).hasMessageContaining("before start");
+        assertThatThrownBy(() -> leaveService.setLeave(2, THURSDAY, THURSDAY.plusDays(92), LeaveType.PLANNED))
+                .isInstanceOf(InvalidLeaveException.class).hasMessageContaining("at most 92 days");
+        assertThatThrownBy(() -> leaveService.setLeave(2, FRIDAY.plusDays(1), FRIDAY.plusDays(2), LeaveType.PLANNED))
+                .isInstanceOf(InvalidLeaveException.class).hasMessageContaining("no working day");
+        verify(leaveRepository, never()).saveAll(anyList());
     }
 
     @Test
@@ -116,8 +122,22 @@ class LeaveServiceTest {
         logInAs(1, true);
         when(userRepository.existsById(99)).thenReturn(false);
 
-        assertThatThrownBy(() -> leaveService.setLeave(99, MONDAY, LeaveType.PLANNED))
+        assertThatThrownBy(() -> leaveService.setLeave(99, THURSDAY, FRIDAY, LeaveType.PLANNED))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private static Leave leave(int userId, LocalDate date, LeaveType type) {
+        Leave leave = new Leave();
+        leave.setUserId(userId);
+        leave.setLeaveDate(date);
+        leave.setType(type);
+        return leave;
+    }
+
+    private static Holiday holiday(LocalDate date) {
+        Holiday holiday = mock(Holiday.class);
+        lenient().when(holiday.getDate()).thenReturn(date);
+        return holiday;
     }
 
     private static void logInAs(int userId, boolean manager) {

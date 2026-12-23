@@ -37,18 +37,22 @@ public class LeaveController {
         return leaveService.getLeaves(startDate, endDate);
     }
 
-    /** Creates or replaces the leave for one person on one day. Safe to retry. */
+    /**
+     * Sets the leave of one person for every working day in the range, and returns the days that were saved.
+     * All days are saved together or not at all. Safe to retry.
+     */
     @PutMapping
-    public LeaveResponse setLeave(@Valid @RequestBody LeaveRequest request) {
-        return leaveService.setLeave(request.userId(), request.date(), request.type());
+    public List<LeaveResponse> setLeave(@Valid @RequestBody LeaveRequest request) {
+        return leaveService.setLeave(request.userId(), request.startDate(), request.endDate(), request.type());
     }
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeLeave(
             @RequestParam Integer userId,
-            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate date) {
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate endDate) {
 
-        leaveService.removeLeave(userId, date);
+        leaveService.removeLeave(userId, startDate, endDate);
     }
 }

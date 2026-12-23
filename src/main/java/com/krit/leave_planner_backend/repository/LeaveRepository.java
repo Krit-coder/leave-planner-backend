@@ -5,11 +5,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 public interface LeaveRepository extends JpaRepository<Leave, Long> {
 
     List<Leave> findByLeaveDateBetweenOrderByLeaveDate(LocalDate start, LocalDate end);
 
-    Optional<Leave> findByUserIdAndLeaveDate(Integer userId, LocalDate leaveDate);
+    List<Leave> findByUserIdAndLeaveDateBetween(Integer userId, LocalDate start, LocalDate end);
 }

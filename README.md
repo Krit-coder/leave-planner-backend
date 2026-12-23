@@ -59,8 +59,8 @@ Run the tests with `./mvnw test` (Docker must be running).
 | GET | `/api/users` | Public (name, role, location and module only) |
 | GET | `/api/leaves?startDate=&endDate=` | Public |
 | GET | `/api/holidays?startDate=&endDate=` | Public |
-| PUT | `/api/leaves` | Login: create or change a leave |
-| DELETE | `/api/leaves?userId=&date=` | Login: remove a leave |
+| PUT | `/api/leaves` | Login: set a leave from `startDate` to `endDate`, all days or none |
+| DELETE | `/api/leaves?userId=&startDate=&endDate=` | Login: remove leave in a range |
 
 ---
 ## ⚙️ Production

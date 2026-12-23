@@ -57,8 +57,8 @@ class ApiIntegrationTest {
 
     @Test
     void guestsCannotWrite() throws Exception {
-        assertThat(call("PUT", "/api/leaves", null, leave(2, "2028-01-03", "P")).statusCode()).isEqualTo(401);
-        assertThat(call("DELETE", "/api/leaves?userId=2&date=2028-01-03", null, null).statusCode()).isEqualTo(401);
+        assertThat(call("PUT", "/api/leaves", null, leave(2, "2028-01-03", "2028-01-03", "P")).statusCode()).isEqualTo(401);
+        assertThat(call("DELETE", "/api/leaves?userId=2&startDate=2028-01-03&endDate=2028-01-03", null, null).statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -68,27 +68,35 @@ class ApiIntegrationTest {
         assertThat(call("POST", "/api/auth/login", null, body).statusCode()).isEqualTo(401);
         assertThat(call("POST", "/api/auth/login", null, "{}").statusCode()).isEqualTo(400);
         assertThat(call("GET", "/api/users", "not-a-real-token", null).statusCode()).isEqualTo(200);
-        assertThat(call("PUT", "/api/leaves", "not-a-real-token", leave(2, "2028-01-03", "P")).statusCode())
+        assertThat(call("PUT", "/api/leaves", "not-a-real-token", leave(2, "2028-01-03", "2028-01-03", "P")).statusCode())
                 .isEqualTo(401);
     }
 
     @Test
     void userCanSetChangeAndRemoveOwnLeave() throws Exception {
         String token = logIn(USER);
-        String range = "/api/leaves?startDate=2028-01-04&endDate=2028-01-04";
+        String range = "startDate=2028-01-06&endDate=2028-01-10";   // Thursday to Monday
 
-        assertThat(call("PUT", "/api/leaves", token, leave(2, "2028-01-04", "P")).statusCode()).isEqualTo(200);
-        assertThat(call("PUT", "/api/leaves", token, leave(2, "2028-01-04", "1HF")).statusCode()).isEqualTo(200);
-        assertThat(call("GET", range, null, null).body())
-                .isEqualTo("[{\"userId\":2,\"leaveDate\":\"2028-01-04\",\"type\":\"1HF\"}]");
+        HttpResponse<String> saved = call("PUT", "/api/leaves", token, leave(2, "2028-01-06", "2028-01-10", "P"));
+        assertThat(saved.statusCode()).isEqualTo(200);
+        assertThat(saved.body()).contains("2028-01-06", "2028-01-07", "2028-01-10")
+                .doesNotContain("2028-01-08", "2028-01-09");
 
-        assertThat(call("DELETE", "/api/leaves?userId=2&date=2028-01-04", token, null).statusCode()).isEqualTo(204);
-        assertThat(call("GET", range, null, null).body()).isEqualTo("[]");
+        // Changing one day in the middle leaves the others alone
+        assertThat(call("PUT", "/api/leaves", token, leave(2, "2028-01-07", "2028-01-07", "1HF")).statusCode())
+                .isEqualTo(200);
+        assertThat(call("GET", "/api/leaves?" + range, null, null).body()).isEqualTo("["
+                + "{\"userId\":2,\"leaveDate\":\"2028-01-06\",\"type\":\"P\"},"
+                + "{\"userId\":2,\"leaveDate\":\"2028-01-07\",\"type\":\"1HF\"},"
+                + "{\"userId\":2,\"leaveDate\":\"2028-01-10\",\"type\":\"P\"}]");
+
+        assertThat(call("DELETE", "/api/leaves?userId=2&" + range, token, null).statusCode()).isEqualTo(204);
+        assertThat(call("GET", "/api/leaves?" + range, null, null).body()).isEqualTo("[]");
     }
 
     @Test
     void onlyManagersCanEditOthers() throws Exception {
-        String body = leave(3, "2028-01-05", "P");
+        String body = leave(3, "2028-01-05", "2028-01-05", "P");
 
         assertThat(call("PUT", "/api/leaves", logIn(USER), body).statusCode()).isEqualTo(403);
         assertThat(call("PUT", "/api/leaves", logIn(MANAGER), body).statusCode()).isEqualTo(200);
@@ -100,9 +108,9 @@ class ApiIntegrationTest {
 
         assertThat(call("GET", "/api/leaves?startDate=2026-51-01&endDate=2026-51-31", null, null).statusCode())
                 .isEqualTo(400);
-        assertThat(call("PUT", "/api/leaves", token, leave(1, "2028-01-03", "XX")).statusCode()).isEqualTo(400);
-        assertThat(call("PUT", "/api/leaves", token, leave(1, "2028-01-01", "P")).statusCode()).isEqualTo(400); // Saturday
-        assertThat(call("PUT", "/api/leaves", token, leave(999, "2028-01-03", "P")).statusCode()).isEqualTo(404);
+        assertThat(call("PUT", "/api/leaves", token, leave(1, "2028-01-03", "2028-01-03", "XX")).statusCode()).isEqualTo(400);
+        assertThat(call("PUT", "/api/leaves", token, leave(1, "2028-01-01", "2028-01-01", "P")).statusCode()).isEqualTo(400); // Saturday
+        assertThat(call("PUT", "/api/leaves", token, leave(999, "2028-01-03", "2028-01-03", "P")).statusCode()).isEqualTo(404);
     }
 
     private String logIn(String email) throws Exception {
@@ -115,8 +123,9 @@ class ApiIntegrationTest {
         return token.group(1);
     }
 
-    private static String leave(int userId, String date, String type) {
-        return "{\"userId\":%d,\"date\":\"%s\",\"type\":\"%s\"}".formatted(userId, date, type);
+    private static String leave(int userId, String startDate, String endDate, String type) {
+        return "{\"userId\":%d,\"startDate\":\"%s\",\"endDate\":\"%s\",\"type\":\"%s\"}"
+                .formatted(userId, startDate, endDate, type);
     }
 
     private HttpResponse<String> call(String method, String path, String token, String body)
