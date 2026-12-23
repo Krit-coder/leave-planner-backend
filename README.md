@@ -6,6 +6,8 @@ Backend service for the Leave Planner application built using **Spring Boot**, r
 
 ---
 
+![Demo of the Leave Planner app](https://raw.githubusercontent.com/Krit-coder/leave-planner/main/docs/demo.gif)
+
 The screens are in the [Angular frontend](https://github.com/Krit-coder/leave-planner).
 
 ---
