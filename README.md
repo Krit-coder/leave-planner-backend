@@ -87,5 +87,4 @@ Run with `SPRING_PROFILES_ACTIVE=prod` and set `MYSQLHOST`, `MYSQLPORT`, `MYSQLD
 ---
 ## 📄 License
 
-This project is for learning and demonstration purposes.
-
+[MIT](LICENSE)
